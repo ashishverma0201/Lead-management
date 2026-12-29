@@ -1,0 +1,20 @@
+# Composer dependencies & unused duplicate folder
+/vendor/
+/PHPMailer/
+
+# Default XAMPP files & folders
+/dashboard/
+/webalizer/
+/xampp/
+/bitnami.css
+/img/module_table_top.png
+/img/module_table_bottom.png
+
+# Environment & local files
+.env
+.env.*
+*.log
+*.bak
+*.old
+Thumbs.db
+.DS_Store

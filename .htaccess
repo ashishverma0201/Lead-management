@@ -1,0 +1,22 @@
+Options -Indexes
+
+# Block direct HTTP access to internal PHP helpers, SQL migrations, Composer files, and dotfiles
+<FilesMatch "(^\.|composer\.(json|lock)$|\.sql$|\.(bak|old|log|ini|env)$|^(db|auth_check|admin_auth|admin_nav|rate_limit|security_headers|csrf|lead_mailer|audit_log)\.php$)">
+    Require all denied
+</FilesMatch>
+
+# Block direct web access to vendor and unused PHPMailer folders
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(vendor|PHPMailer)(/|$) - [F,L,NC]
+</IfModule>
+
+# Security headers for both static HTML and dynamic PHP responses
+<IfModule mod_headers.c>
+    Header always unset X-Powered-By
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; frame-src 'self' https://maps.google.com https://www.google.com; connect-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'self'"
+</IfModule>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            font-family: Arial, sans-serif;
+            color: #1f2937;
+            background: linear-gradient(135deg, #dbeafe, #eef2ff);
+        }
+
+        .signup-card {
+            width: 100%;
+            max-width: 420px;
+            padding: 36px;
+            border-radius: 16px;
+            background: #ffffff;
+            box-shadow: 0 18px 45px rgba(30, 64, 175, 0.15);
+        }
+
+        h1 {
+            margin: 0 0 24px;
+            text-align: center;
+            color: #1e3a8a;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 7px;
+            font-weight: 600;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        input:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+
+        input[type="submit"] {
+            margin-top: 6px;
+            border: none;
+            background: #2563eb;
+            color: #ffffff;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.2s;
+        }
+
+        input[type="submit"]:hover {
+            background: #1d4ed8;
+            transform: translateY(-1px);
+        }
+
+        input[type="submit"]:active {
+            transform: translateY(0);
+        }
+
+        #form-message {
+            margin: 0 0 18px;
+            padding: 12px 14px;
+            border: 1px solid #fecaca;
+            border-radius: 8px;
+            background: #fef2f2;
+            color: #b91c1c;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        @media (max-width: 480px) {
+            .signup-card {
+                padding: 28px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="signup-card">
+        <h1>Sign Up</h1>
+        <p id="form-message" role="alert" hidden></p>
+        <form action="signup.php" method="post">
+            <div class="form-group">
+                <label for="name">Full name:</label>
+                <input type="text" id="name" name="name" maxlength="255" required>
+            </div>
+
+            <div class="form-group">
+                <label for="username">Username:</label>
+                <input type="text" id="username" name="username" maxlength="255" required>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email:</label>
+                <input type="email" id="email" name="email" maxlength="255" required>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password:</label>
+                <input type="password" id="password" name="password" minlength="8" maxlength="72" required>
+            </div>
+
+            <div class="form-group">
+                <label for="confirm_password">Confirm password:</label>
+                <input type="password" id="confirm_password" name="confirm_password" minlength="8" maxlength="72" required>
+            </div>
+
+            <input type="submit" value="Sign Up">
+        </form>
+        <p>Already have an account? <a href="login.html">Log in</a></p>
+    </main>
+    <script>
+        const messages = {
+            fields: "Please check your details and try again.",
+            password_mismatch: "Passwords do not match.",
+            duplicate: "That username or email is already registered.",
+            rate_limited: "Too many sign-up attempts. Please wait an hour and try again.",
+            unavailable: "We could not create your account right now. Please try again later.",
+            mail_config: "Email verification is not configured yet. Please contact the site administrator."
+        };
+        const error = new URLSearchParams(window.location.search).get("error");
+        if (error && messages[error]) {
+            const message = document.getElementById("form-message");
+            message.textContent = messages[error];
+            message.hidden = false;
+        }
+    </script>
+</body>
+</html>
+

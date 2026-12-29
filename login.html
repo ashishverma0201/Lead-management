@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Sign in</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px; font-family: Arial, sans-serif; color: #1f2937; background: linear-gradient(135deg, #dbeafe, #eef2ff); }
+        .signup-card { width: 100%; max-width: 420px; padding: 36px; border-radius: 16px; background: #fff; box-shadow: 0 18px 45px rgba(30, 64, 175, .15); }
+        h1 { margin: 0 0 24px; text-align: center; color: #1e3a8a; }
+        #status-message { margin-bottom: 14px; text-align: center; font-weight: 600; }
+        .form-group { margin-bottom: 18px; }
+        label { display: block; margin-bottom: 7px; font-weight: 600; }
+        input { width: 100%; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 16px; outline: none; }
+        input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
+        input[type="submit"] { margin-top: 6px; border: 0; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; }
+        input[type="submit"]:hover { background: #1d4ed8; }
+        .forgot-link { margin: -8px 0 14px; text-align: right; font-size: 14px; }
+        .forgot-link a { color: #2563eb; font-weight: 600; text-decoration: none; }
+        .forgot-link a:hover { text-decoration: underline; }
+        @media (max-width: 480px) { .signup-card { padding: 28px 20px; } }
+    </style>
+</head>
+<body>
+    <main class="signup-card">
+        <h1>Sign in</h1>
+        <div id="status-message" role="status" aria-live="polite"></div>
+        <form id="login-form" action="login.php" method="post" autocomplete="off">
+            <div class="form-group">
+                <label for="username">Username:</label>
+                <input type="text" id="username" name="username" autocomplete="off" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Password:</label>
+                <input type="password" id="password" name="password" autocomplete="off" required>
+            </div>
+            <p class="forgot-link"><a href="forgot_password.html">Forgot password?</a></p>
+            <input type="submit" value="Log In">
+        </form>
+        <p>Don't have an account? <a href="signUp.html">Create account</a></p>
+    </main>
+    <script>
+        const loginForm = document.getElementById("login-form");
+        const clearLoginFields = () => {
+            loginForm.reset();
+            document.getElementById("username").value = "";
+            document.getElementById("password").value = "";
+        };
+        window.addEventListener("pageshow", clearLoginFields);
+
+        const params = new URLSearchParams(window.location.search);
+        const msgBox = document.getElementById("status-message");
+        const messages = {
+            fields: ["Please fill in both username and password.", "#b91c1c"],
+            credentials: ["Invalid username or password.", "#b91c1c"],
+            unverified: ["Please verify your email address before logging in.", "#b45309"],
+            pending_approval: ["Your email is verified, and your account is waiting for admin approval. You will receive an email once approved.", "#b45309"],
+            expired: ["Your session expired. Please sign in again.", "#b45309"],
+            unavailable: ["Service temporarily unavailable. Try again later.", "#b91c1c"]
+        };
+        const error = params.get("error");
+        if (error === "rate_limited") {
+            const rawRetry = Number.parseInt(params.get("retry") || "", 10);
+            const minutes = Number.isInteger(rawRetry) && rawRetry > 0 && rawRetry <= 60 ? rawRetry : 15;
+            msgBox.textContent = "Too many failed login attempts. Please wait " + minutes + " minute" + (minutes === 1 ? "" : "s") + " and try again.";
+            msgBox.style.color = "#b91c1c";
+        } else if (error && messages[error]) {
+            msgBox.textContent = messages[error][0];
+            msgBox.style.color = messages[error][1];
+        } else if (params.get("verify_sent") === "1") {
+            msgBox.textContent = "Registration received! Check your email to verify your address. After verification, an admin will review and approve your account.";
+            msgBox.style.color = "#15803d";
+        } else if (params.get("pending_approval") === "1") {
+            msgBox.textContent = "Email verified! Your request has been sent to the admin for approval. You will get an email once approved.";
+            msgBox.style.color = "#b45309";
+        } else if (params.get("verified") === "1") {
+            msgBox.textContent = "Email verified! You can now log in.";
+            msgBox.style.color = "#15803d";
+        } else if (params.get("reset") === "1") {
+            msgBox.textContent = "Password updated! You can now log in.";
+            msgBox.style.color = "#15803d";
+        } else if (params.get("registered") === "1") {
+            msgBox.textContent = "Registration successful! Please log in.";
+            msgBox.style.color = "#15803d";
+        }
+        
+    </script>
+</body>
+</html>
