@@ -144,7 +144,7 @@ function audit_badge_class(string $action): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Audit Log | Speed Technolabs</title>
-    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261229">
+    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261230">
     <style>
         body.admin-audit { background: #f5f3ff; }
         .audit-main { width: calc(100% - 36px); max-width: 1480px; padding: 28px 0 56px; }

@@ -3,6 +3,7 @@ require_once __DIR__ . "/db.php";
 require_once __DIR__ . "/rate_limit.php";
 require_once __DIR__ . "/csrf.php";
 require_once __DIR__ . "/vendor/autoload.php";
+require_once __DIR__ . "/app_config.php";
 
 use PHPMailer\PHPMailer\PHPMailer;
 
@@ -119,14 +120,7 @@ try {
     $mail->Port = (int) (signup_env("SMTP_PORT") ?: 587);
     $mail->setFrom($smtpFrom, $smtpFromName);
     $mail->addAddress($email, $name);
-    $isHttps = !empty($_SERVER["HTTPS"]) && strtolower($_SERVER["HTTPS"]) !== "off";
-    $scheme = $isHttps ? "https" : "http";
-    $rawHost = $_SERVER["HTTP_HOST"] ?? "localhost";
-    $host = (is_string($rawHost) && preg_match('/\A[a-zA-Z0-9.-]+(?::\d{1,5})?\z/', $rawHost))
-        ? $rawHost
-        : "localhost";
-    $baseDir = rtrim(str_replace("\\", "/", dirname($_SERVER["SCRIPT_NAME"] ?? "/")), "/");
-    $verifyLink = "{$scheme}://{$host}{$baseDir}/verify.php?token=" . rawurlencode($token);
+    $verifyLink = app_base_url() . "/verify.php?token=" . rawurlencode($token);
     $safeName = htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
     $safeLink = htmlspecialchars($verifyLink, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
     $mail->isHTML(true);

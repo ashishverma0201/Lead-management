@@ -57,7 +57,7 @@ function chat_h(string $value): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Team Chat | Speed Technolabs</title>
-    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261229">
+    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261230">
     <style>
         body.chat-page {
             --chat-bg: <?= $isAdmin ? "#f5f3ff" : "#f0fdfa" ?>;

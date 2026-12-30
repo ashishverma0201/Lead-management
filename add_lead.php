@@ -17,6 +17,7 @@ if (($_SESSION["role"] ?? null) === "admin") {
 }
 require_once __DIR__ . "/db.php";
 require_once __DIR__ . "/lead_mailer.php";
+require_once __DIR__ . "/lead_automation.php";
 require_once __DIR__ . "/audit_log.php";
 
 $role = $_SESSION["role"] ?? "";
@@ -131,6 +132,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     lead_notify_admins_new_lead($conn, $leadData, "Added manually by " . $actorName);
                 } elseif ($role === "admin" && $assignedTo !== null) {
                     lead_notify_employee_assigned($conn, (int) $assignedTo, $leadData, $actorName);
+                    $empNameStmt = $conn->prepare("SELECT name FROM signup WHERE id = ?");
+                    $empNameStmt->bind_param("i", $assignedTo);
+                    $empNameStmt->execute();
+                    $empRow = $empNameStmt->get_result()->fetch_assoc();
+                    $empNameStmt->close();
+                    if ($empRow && $empRow["name"] !== "") {
+                        customer_notify_agent_assigned($leadData, (string) $empRow["name"]);
+                    }
                 }
 
                 audit_log(
@@ -146,6 +155,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $actorName,
                     $role
                 );
+                lead_automation_process_queue_if_enabled($conn, $role === "admin" ? $userId : null, $actorName);
 
                 header("Location: " . ($role === "admin" ? "admin_dashboard.php" : "employee_dashboard.php") . "?notice=created");
                 exit();
@@ -169,7 +179,7 @@ function add_lead_h(string $value): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Add Lead | Speed Technolabs</title>
-    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261229">
+    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261230">
     <style>
         body.add-lead-page { background: #f5f3ff; }
         .add-lead-main { padding: 38px 0 64px; }

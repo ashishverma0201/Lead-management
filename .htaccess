@@ -1,7 +1,7 @@
 Options -Indexes
 
 # Block direct HTTP access to internal PHP helpers, SQL migrations, Composer files, and dotfiles
-<FilesMatch "(^\.|composer\.(json|lock)$|\.sql$|\.(bak|old|log|ini|env)$|^(db|auth_check|admin_auth|admin_nav|rate_limit|security_headers|csrf|lead_mailer|audit_log)\.php$)">
+<FilesMatch "(^\.|composer\.(json|lock)$|\.sql$|\.(bak|old|log|ini|env)$|^(db|app_config|auth_check|admin_auth|admin_nav|rate_limit|security_headers|csrf|lead_mailer|lead_automation|audit_log|customer_query_limits|customer_validation)\.php$)">
     Require all denied
 </FilesMatch>
 

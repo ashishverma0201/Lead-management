@@ -25,6 +25,9 @@ if (!csrf_verify_token($_POST["csrf_token"] ?? null)) {
     exit("Invalid session token. Refresh the page and try again.");
 }
 
+$redirectTo = (($_SESSION["role"] ?? null) === "customer")
+    ? "customer_login.html"
+    : "login.html";
 $_SESSION = [];
 
 if (ini_get("session.use_cookies")) {
@@ -40,5 +43,5 @@ if (ini_get("session.use_cookies")) {
 }
 
 session_destroy();
-header("Location: login.html");
+header("Location: " . $redirectTo);
 exit();

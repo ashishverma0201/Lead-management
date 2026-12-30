@@ -2,6 +2,7 @@
 require_once __DIR__ . "/admin_auth.php";
 require_once __DIR__ . "/db.php";
 require_once __DIR__ . "/lead_mailer.php";
+require_once __DIR__ . "/lead_automation.php";
 require_once __DIR__ . "/audit_log.php";
 
 $conn = db_connect();
@@ -32,7 +33,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             if (!in_array($status, $statuses, true)) {
                 $formError = "Select a valid lead status.";
             } else {
-                $prevStmt = $conn->prepare("SELECT name, status FROM leads WHERE id = ?");
+                $prevStmt = $conn->prepare(
+                    "SELECT l.name, l.email, l.interest, l.status, s.name AS employee_name
+                     FROM leads l
+                     LEFT JOIN signup s ON s.id = l.assigned_to
+                     WHERE l.id = ?"
+                );
                 $prevStmt->bind_param("i", $leadId);
                 $prevStmt->execute();
                 $prevLead = $prevStmt->get_result()->fetch_assoc();
@@ -44,6 +50,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $statement->close();
                 if ($prevLead && $prevLead["status"] !== $status) {
                     audit_log($conn, "lead_status_changed", "lead", $leadId, $prevLead["name"], $prevLead["status"], $status);
+                    $statusMsg = match ($status) {
+                        "Contacted" => "Our team has contacted you regarding this inquiry.",
+                        "Qualified" => "Your inquiry has been qualified and is now under review.",
+                        "Converted" => "Great news! Your inquiry has been converted and marked completed.",
+                        "Lost" => "Your inquiry has been marked closed.",
+                        default => "Your inquiry status was updated to {$status}.",
+                    };
+                    customer_sync_lead_update($conn, $leadId, $statusMsg);
+                    customer_notify_status_changed($prevLead, $status, (string) ($prevLead["employee_name"] ?? ""));
+                    if (
+                        in_array($status, ["Converted", "Lost"], true) ||
+                        in_array((string) $prevLead["status"], ["Converted", "Lost"], true)
+                    ) {
+                        lead_automation_process_queue_if_enabled($conn, $adminId, $adminName);
+                    }
                 }
                 header("Location: admin_dashboard.php?notice=status");
                 exit();
@@ -126,6 +147,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                             $eventStatement->close();
                         }
                         $conn->commit();
+                        $newEmpName = "Unassigned";
                         if ($previousAssigneeId !== $assignedEmployeeId) {
                             $oldEmpName = "Unassigned";
                             if ($previousAssigneeId !== null) {
@@ -136,7 +158,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                 $nStmt->close();
                                 $oldEmpName = $oldEmpRow["name"] ?? ("User #" . $previousAssigneeId);
                             }
-                            $newEmpName = "Unassigned";
                             if ($assignedEmployeeId !== null) {
                                 $nStmt = $conn->prepare("SELECT name FROM signup WHERE id = ?");
                                 $nStmt->bind_param("i", $assignedEmployeeId);
@@ -146,9 +167,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                 $newEmpName = $newEmpRow["name"] ?? ("User #" . $assignedEmployeeId);
                             }
                             audit_log($conn, "lead_assigned", "lead", $leadId, $currentLead["name"], $oldEmpName, $newEmpName);
+                            $assignMsg = $assignedEmployeeId !== null
+                                ? "Agent {$newEmpName} has been assigned to your inquiry. You can now chat directly from your dashboard."
+                                : "Your inquiry is temporarily unassigned while our team reallocates it.";
+                            customer_sync_lead_update($conn, $leadId, $assignMsg);
                         }
                         if ($shouldNotifyEmployee) {
                             lead_notify_employee_assigned($conn, $assignedEmployeeId, $currentLead, $adminName);
+                            customer_notify_agent_assigned($currentLead, $newEmpName);
+                        }
+                        if ($previousAssigneeId !== $assignedEmployeeId) {
+                            lead_automation_process_queue_if_enabled($conn, $adminId, $adminName);
                         }
                         header("Location: admin_dashboard.php?notice=reassigned");
                         exit();
@@ -182,6 +211,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     "Deleted",
                     "Interest: " . $snap["interest"] . ($snap["email"] !== "" ? " · Email: " . $snap["email"] : "")
                 );
+            }
+            if ($deleted) {
+                lead_automation_process_queue_if_enabled($conn, $adminId, $adminName);
             }
             header("Location: admin_dashboard.php?notice=deleted");
             exit();
@@ -296,7 +328,7 @@ function admin_h(string $value): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard | Speed Technolabs</title>
-    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261229">
+    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261230">
     <style>
         .admin-dashboard { background: #f5f3ff; }
         .admin-main { width: calc(100% - 36px); max-width: 1480px; padding: 28px 0 56px; }

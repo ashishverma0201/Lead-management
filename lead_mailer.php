@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/vendor/autoload.php";
+require_once __DIR__ . "/app_config.php";
 
 use PHPMailer\PHPMailer\PHPMailer;
 
@@ -23,14 +24,7 @@ function lead_mail_env(string $name): string
 
 function lead_mail_base_url(): string
 {
-    $isHttps = !empty($_SERVER["HTTPS"]) && strtolower($_SERVER["HTTPS"]) !== "off";
-    $scheme = $isHttps ? "https" : "http";
-    $rawHost = $_SERVER["HTTP_HOST"] ?? "localhost";
-    $host = (is_string($rawHost) && preg_match('/\A[a-zA-Z0-9.-]+(?::\d{1,5})?\z/', $rawHost))
-        ? $rawHost
-        : "localhost";
-    $baseDir = rtrim(str_replace("\\", "/", dirname($_SERVER["SCRIPT_NAME"] ?? "/")), "/");
-    return "{$scheme}://{$host}{$baseDir}";
+    return app_base_url();
 }
 
 function lead_mail_h(string $value): string
@@ -397,5 +391,239 @@ function auth_notify_employee_rejected(string $email, string $name): bool
     } catch (Throwable $error) {
         error_log("Employee rejection email failed: " . $error->getMessage());
         return false;
+    }
+}
+
+/**
+ * Emails the customer on their registered email when an agent is assigned to their lead.
+ *
+ * @param array<string, mixed> $lead
+ */
+function customer_notify_agent_assigned(array $lead, string $agentName): bool
+{
+    try {
+        $email = trim((string) ($lead["email"] ?? ""));
+        if ($email === "" || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        $mail = lead_mail_create();
+        if ($mail === null) {
+            return false;
+        }
+
+        $customerName = trim((string) ($lead["name"] ?? "")) ?: "Customer";
+        $interest = trim((string) ($lead["interest"] ?? "")) ?: "your inquiry";
+        $portalUrl = lead_mail_base_url() . "/customer_dashboard.php?tab=messages";
+
+        $mail->addAddress($email, $customerName);
+        $safeCustomer = lead_mail_h($customerName);
+        $safeAgent = lead_mail_h($agentName);
+        $safeInterest = lead_mail_h($interest);
+        $safeUrl = lead_mail_h($portalUrl);
+
+        $mail->isHTML(true);
+        $mail->Subject = lead_mail_clean_subject("Agent assigned to your inquiry: {$interest}");
+        $mail->Body =
+            "<div style=\"font-family:Arial,sans-serif;color:#1e293b;max-width:560px;\">" .
+            "<h2 style=\"color:#4c1d95;margin:0 0 8px;\">Agent Assigned to Your Inquiry</h2>" .
+            "<p style=\"margin:0 0 12px;color:#475569;\">Hi {$safeCustomer},</p>" .
+            "<p style=\"margin:0 0 12px;color:#1e293b;\">An agent has been assigned to assist you with <strong>{$safeInterest}</strong>:</p>" .
+            "<div style=\"margin:14px 0;padding:12px 16px;border-left:4px solid #6d28d9;background:#f5f3ff;border-radius:8px;\">" .
+            "<div style=\"font-size:12px;color:#64748b;font-weight:700;text-transform:uppercase;\">Assigned Agent</div>" .
+            "<div style=\"font-size:16px;color:#312e81;font-weight:800;margin-top:3px;\">{$safeAgent}</div>" .
+            "</div>" .
+            "<p style=\"margin:0 0 16px;color:#475569;\">You can now track updates and chat directly with {$safeAgent} from your Customer Dashboard.</p>" .
+            "<p style=\"margin:18px 0;\"><a href=\"{$safeUrl}\" style=\"display:inline-block;padding:10px 20px;border-radius:8px;background:#6d28d9;color:#ffffff;text-decoration:none;font-weight:700;\">Open Customer Dashboard</a></p>" .
+            "</div>";
+        $mail->AltBody =
+            "Hi {$customerName},\n\n" .
+            "{$agentName} has been assigned as your agent for {$interest}.\n" .
+            "Track updates and chat directly in your Customer Dashboard: {$portalUrl}";
+
+        $mail->send();
+        return true;
+    } catch (Throwable $error) {
+        error_log("Customer agent-assigned email failed: " . $error->getMessage());
+        return false;
+    }
+}
+
+/**
+ * Emails the customer whenever their lead status changes (Contacted, Qualified, Converted, Lost, etc.).
+ *
+ * @param array<string, mixed> $lead
+ */
+function customer_notify_status_changed(array $lead, string $newStatus, string $agentName = ""): bool
+{
+    try {
+        $email = trim((string) ($lead["email"] ?? ""));
+        if ($email === "" || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        $mail = lead_mail_create();
+        if ($mail === null) {
+            return false;
+        }
+
+        $customerName = trim((string) ($lead["name"] ?? "")) ?: "Customer";
+        $interest = trim((string) ($lead["interest"] ?? "")) ?: "your inquiry";
+        $portalUrl = lead_mail_base_url() . "/customer_dashboard.php?tab=inquiries";
+
+        $meta = match ($newStatus) {
+            "Contacted" => [
+                "subject" => "We have contacted you about: {$interest}",
+                "heading" => "Status Update: Contacted",
+                "color" => "#0f766e",
+                "body" => "Our team has reached out regarding your inquiry. Please reply or check your Customer Dashboard for details.",
+            ],
+            "Qualified" => [
+                "subject" => "Your inquiry is under review: {$interest}",
+                "heading" => "Status Update: In Review",
+                "color" => "#b45309",
+                "body" => "Your inquiry has been qualified and is currently under active review by our team.",
+            ],
+            "Converted" => [
+                "subject" => "Great news! Your inquiry is completed: {$interest}",
+                "heading" => "Status Update: Completed / Converted",
+                "color" => "#047857",
+                "body" => "Congratulations! Your inquiry has been successfully converted and marked completed. Thank you for choosing Speed Technolabs!",
+            ],
+            "Lost" => [
+                "subject" => "Update on your inquiry: {$interest}",
+                "heading" => "Status Update: Inquiry Closed",
+                "color" => "#b91c1c",
+                "body" => "Your inquiry has been marked closed (lost). If you'd like to revisit this project anytime, feel free to submit a new inquiry from your dashboard.",
+            ],
+            default => [
+                "subject" => "Update on your inquiry: {$interest}",
+                "heading" => "Status Update: Received",
+                "color" => "#4c1d95",
+                "body" => "Your inquiry is currently logged with status: {$newStatus}.",
+            ],
+        };
+
+        $mail->addAddress($email, $customerName);
+        $safeCustomer = lead_mail_h($customerName);
+        $safeInterest = lead_mail_h($interest);
+        $safeHeading = lead_mail_h($meta["heading"]);
+        $safeBody = lead_mail_h($meta["body"]);
+        $safeStatus = lead_mail_h($newStatus);
+        $safeUrl = lead_mail_h($portalUrl);
+        $color = $meta["color"];
+        $agentHtml = $agentName !== ""
+            ? "<p style=\"margin:10px 0;color:#475569;font-size:14px;\">Assigned Agent: <strong style=\"color:#312e81;\">" . lead_mail_h($agentName) . "</strong></p>"
+            : "";
+        $agentText = $agentName !== "" ? "\nAssigned Agent: {$agentName}" : "";
+
+        $mail->isHTML(true);
+        $mail->Subject = lead_mail_clean_subject($meta["subject"]);
+        $mail->Body =
+            "<div style=\"font-family:Arial,sans-serif;color:#1e293b;max-width:560px;\">" .
+            "<h2 style=\"color:{$color};margin:0 0 8px;\">{$safeHeading}</h2>" .
+            "<p style=\"margin:0 0 12px;color:#475569;\">Hi {$safeCustomer},</p>" .
+            "<p style=\"margin:0 0 12px;color:#1e293b;\">There is a new update on your inquiry <strong>{$safeInterest}</strong>:</p>" .
+            "<div style=\"margin:14px 0;padding:12px 16px;border-left:4px solid {$color};background:#f8fafc;border-radius:8px;\">" .
+            "<div style=\"font-size:12px;color:#64748b;font-weight:700;text-transform:uppercase;\">Current Status</div>" .
+            "<div style=\"font-size:16px;color:{$color};font-weight:800;margin:3px 0 6px;\">{$safeStatus}</div>" .
+            "<div style=\"font-size:14px;color:#334155;\">{$safeBody}</div>" .
+            "</div>" .
+            $agentHtml .
+            "<p style=\"margin:18px 0;\"><a href=\"{$safeUrl}\" style=\"display:inline-block;padding:10px 20px;border-radius:8px;background:#6d28d9;color:#ffffff;text-decoration:none;font-weight:700;\">View in Customer Dashboard</a></p>" .
+            "</div>";
+        $mail->AltBody =
+            "Hi {$customerName},\n\n" .
+            "Update on your inquiry ({$interest}):\n" .
+            "Status: {$newStatus}\n" .
+            $meta["body"] .
+            $agentText . "\n\n" .
+            "View details: {$portalUrl}";
+
+        $mail->send();
+        return true;
+    } catch (Throwable $error) {
+        error_log("Customer status-update email failed: " . $error->getMessage());
+        return false;
+    }
+}
+
+/**
+ * Keeps a matching row in `customer_inquiries` synced immediately when a CRM lead
+ * is assigned or its status changes. Never throws on failure.
+ */
+function customer_sync_lead_update(mysqli $conn, int $leadId, string $eventMessage = ""): void
+{
+    try {
+        $leadStmt = $conn->prepare(
+            "SELECT l.id, l.email, l.interest, l.details, l.source, l.status, l.assigned_to, l.created_at,
+                    s.name AS employee_name
+             FROM leads l
+             LEFT JOIN signup s ON s.id = l.assigned_to
+             WHERE l.id = ?
+             LIMIT 1"
+        );
+        $leadStmt->bind_param("i", $leadId);
+        $leadStmt->execute();
+        $lead = $leadStmt->get_result()->fetch_assoc();
+        $leadStmt->close();
+        if (!$lead) {
+            return;
+        }
+
+        $mappedStatus = match ((string) $lead["status"]) {
+            "Contacted" => "Contacted",
+            "Qualified" => "In Review",
+            "Converted", "Lost" => "Completed",
+            default => "Received",
+        };
+        $agentId = $lead["assigned_to"] !== null ? (int) $lead["assigned_to"] : null;
+        $agentName = $lead["employee_name"] !== null ? (string) $lead["employee_name"] : null;
+        $ref = "LEAD-" . $leadId;
+
+        $inqStmt = $conn->prepare(
+            "SELECT id, status, assigned_employee_id
+             FROM customer_inquiries
+             WHERE lead_id = ? OR reference = ?
+             LIMIT 1"
+        );
+        $inqStmt->bind_param("is", $leadId, $ref);
+        $inqStmt->execute();
+        $inq = $inqStmt->get_result()->fetch_assoc();
+        $inqStmt->close();
+
+        if (!$inq) {
+            return;
+        }
+
+        $inqId = (int) $inq["id"];
+        if ($eventMessage !== "") {
+            $upd = $conn->prepare(
+                "UPDATE customer_inquiries
+                 SET lead_id = ?, status = ?, assigned_employee_id = ?, assigned_employee_name = ?,
+                     latest_update = ?, updated_at = NOW()
+                 WHERE id = ?"
+            );
+            $upd->bind_param("isissi", $leadId, $mappedStatus, $agentId, $agentName, $eventMessage, $inqId);
+            $upd->execute();
+            $upd->close();
+
+            $log = $conn->prepare(
+                "INSERT INTO inquiry_updates (inquiry_id, author_type, author_name, message, created_at)
+                 VALUES (?, 'team', 'Speed Technolabs Team', ?, NOW())"
+            );
+            $log->bind_param("is", $inqId, $eventMessage);
+            $log->execute();
+            $log->close();
+        } else {
+            $upd = $conn->prepare(
+                "UPDATE customer_inquiries
+                 SET lead_id = ?, status = ?, assigned_employee_id = ?, assigned_employee_name = ?, updated_at = NOW()
+                 WHERE id = ?"
+            );
+            $upd->bind_param("isisi", $leadId, $mappedStatus, $agentId, $agentName, $inqId);
+            $upd->execute();
+            $upd->close();
+        }
+    } catch (Throwable $error) {
+        error_log("Customer lead sync failed: " . $error->getMessage());
     }
 }

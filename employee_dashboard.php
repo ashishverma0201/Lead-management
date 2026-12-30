@@ -2,6 +2,8 @@
 require_once __DIR__ . "/auth_check.php";
 require_once __DIR__ . "/db.php";
 require_once __DIR__ . "/audit_log.php";
+require_once __DIR__ . "/lead_mailer.php";
+require_once __DIR__ . "/lead_automation.php";
 
 if (($_SESSION["role"] ?? null) !== "user") {
     header("Location: " . (($_SESSION["role"] ?? null) === "admin" ? "admin_dashboard.php" : "login.html"));
@@ -41,7 +43,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($leadId === false || $leadId === null || !in_array($status, $statuses, true)) {
             $formError = "Select a valid lead and status.";
         } else {
-            $prevStmt = $conn->prepare("SELECT name, status FROM leads WHERE id = ? AND assigned_to = ?");
+            $prevStmt = $conn->prepare("SELECT name, email, interest, status FROM leads WHERE id = ? AND assigned_to = ?");
             $prevStmt->bind_param("ii", $leadId, $employeeId);
             $prevStmt->execute();
             $prevLead = $prevStmt->get_result()->fetch_assoc();
@@ -56,6 +58,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             if ($updated) {
                 if ($prevLead && $prevLead["status"] !== $status) {
                     audit_log($conn, "lead_status_changed", "lead", $leadId, $prevLead["name"], $prevLead["status"], $status);
+                    $statusMsg = match ($status) {
+                        "Contacted" => $employee["name"] . " has contacted you regarding this inquiry.",
+                        "Qualified" => "Your inquiry has been qualified and is now under review by " . $employee["name"] . ".",
+                        "Converted" => "Great news! Your inquiry has been converted and marked completed by " . $employee["name"] . ".",
+                        "Lost" => "Your inquiry has been marked closed.",
+                        default => "Your inquiry status was updated to {$status}.",
+                    };
+                    customer_sync_lead_update($conn, $leadId, $statusMsg);
+                    customer_notify_status_changed($prevLead, $status, (string) $employee["name"]);
+                    if (
+                        in_array($status, ["Converted", "Lost"], true) ||
+                        in_array((string) $prevLead["status"], ["Converted", "Lost"], true)
+                    ) {
+                        lead_automation_process_queue_if_enabled($conn, $employeeId, (string) $employee["name"]);
+                    }
                 }
                 header("Location: employee_dashboard.php?notice=status");
                 exit();
@@ -132,6 +149,14 @@ $temperatureFilter = isset($_GET["temperature"]) && is_string($_GET["temperature
 if (!in_array($temperatureFilter, $temperatures, true)) {
     $temperatureFilter = "";
 }
+$customerChatUnreadStmt = $conn->prepare(
+    "SELECT COUNT(*) AS total FROM customer_agent_messages WHERE employee_id = ? AND read_by_staff = 0 AND sender_role = 'customer'"
+);
+$customerChatUnreadStmt->bind_param("i", $employeeId);
+$customerChatUnreadStmt->execute();
+$customerChatUnreadCount = (int) $customerChatUnreadStmt->get_result()->fetch_assoc()["total"];
+$customerChatUnreadStmt->close();
+
 $followUpFilter = isset($_GET["followup"]) && is_string($_GET["followup"]) ? $_GET["followup"] : "";
 if (!in_array($followUpFilter, ["overdue", "today", "upcoming", "none"], true)) {
     $followUpFilter = "";
@@ -318,7 +343,8 @@ function employee_dashboard_h(string $value): string
         <div class="links">
             <a class="active" href="employee_dashboard.php">Employee Dashboard</a>
             <a href="add_lead.php">Add Lead</a>
-            <a href="chat.php">Chat <span class="badge"><?= $chatUnreadCount ?></span></a>
+            <a href="chat.php">Team Chat <span class="badge"><?= $chatUnreadCount ?></span></a>
+            <a href="customer_chats.php">Customer Chats <span class="badge"><?= $customerChatUnreadCount ?></span></a>
             <form class="nav-logout-form" action="logout.php" method="post">
                 <input type="hidden" name="csrf_token" value="<?= employee_dashboard_h($csrfToken) ?>">
                 <button class="nav-logout-button" type="submit">Log Out</button>
@@ -335,6 +361,7 @@ function employee_dashboard_h(string $value): string
         </div>
         <div class="dashboard-actions">
             <a class="button" href="add_lead.php">Add Lead</a>
+            <a class="button" href="customer_chats.php">Customer Chats</a>
             <a class="button" href="chat.php">Team Chat</a>
         </div>
     </div>

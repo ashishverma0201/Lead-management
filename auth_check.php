@@ -65,6 +65,29 @@ if (
     auth_reject($authJsonResponse, true);
 }
 
+require_once __DIR__ . "/db.php";
+$authConnection = db_connect();
+$authUserId = (int) $_SESSION["user_id"];
+$authStatement = $authConnection->prepare("SELECT role, is_verified FROM signup WHERE id = ?");
+$authStatement->bind_param("i", $authUserId);
+$authStatement->execute();
+$authAccount = $authStatement->get_result()->fetch_assoc();
+$authStatement->close();
+$authConnection->close();
+
+if (
+    !$authAccount ||
+    (int) $authAccount["is_verified"] !== 1 ||
+    !in_array($authAccount["role"], ["admin", "user"], true)
+) {
+    $_SESSION = [];
+    auth_clear_session_cookie();
+    session_destroy();
+    auth_reject($authJsonResponse, true);
+}
+
+$_SESSION["role"] = $authAccount["role"];
+
 if (!$authSkipActivityUpdate) {
     $_SESSION["last_activity"] = time();
 }

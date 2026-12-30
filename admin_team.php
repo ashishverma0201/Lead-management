@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/admin_auth.php";
 require_once __DIR__ . "/db.php";
+require_once __DIR__ . "/lead_automation.php";
 require_once __DIR__ . "/audit_log.php";
 
 $conn = db_connect();
@@ -82,6 +83,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     "Deleted",
                     "Email: " . $target["email"]
                 );
+                lead_automation_process_queue_if_enabled($conn, $currentUserId, "Admin");
                 header("Location: admin_team.php?notice=deleted");
                 exit();
             }
@@ -134,7 +136,7 @@ function team_initials(string $name): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manage Team | Speed Technolabs</title>
-    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261229">
+    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261230">
     <style>
         body.admin-team { background: #f5f3ff; }
         .team-main { padding: 34px 0 64px; }

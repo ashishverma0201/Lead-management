@@ -52,7 +52,7 @@ function admin_analytics_h(string $value): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Analytics &amp; Reporting | Speed Technolabs</title>
-    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261229">
+    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261230">
     <style>
         body.admin-dashboard { background: #f5f3ff; }
         .analytics-main { padding: 34px 0 64px; }

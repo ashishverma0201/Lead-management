@@ -181,7 +181,7 @@ function ap_initials(string $name): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pending Approvals | Speed Technolabs</title>
-    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261229">
+    <link rel="stylesheet" href="site.css?v=admin-dashboard-theme-20261230">
     <style>
         body.admin-approvals { background: #f5f3ff; }
         .ap-main { width: calc(100% - 36px); max-width: 1320px; padding: 28px 0 60px; }
